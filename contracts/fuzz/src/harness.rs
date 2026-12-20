@@ -153,6 +153,17 @@ impl<'a> Protocol<'a> {
         return self.actors[sel as usize % self.actors.len()].clone();
     }
 
+    /// Panic with the failing call name and contract error code when a dispute
+    /// harness run reports a failure. A successful run returns normally.
+    pub fn assert_dispute_ok(&self, result: dispute::DisputeOutcome) {
+        if let Some(failure) = result.failure() {
+            panic!(
+                "dispute harness failed: call `{}` returned contract error {:?} (code {})",
+                failure.call, failure.error, failure.code
+            );
+        }
+    }
+
     /// Mint an invoice owned by `sme` and return its id, so listing/funding
     /// targets have something to act on. Best-effort; returns `None` on any
     /// contract error.

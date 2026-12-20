@@ -5,9 +5,31 @@
  * All data is read-only and publicly accessible.
  */
 
-import axios, { AxiosInstance } from 'axios';
+import axios, { AxiosInstance, AxiosResponse } from 'axios';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api';
+
+const MAX_RETRIES = 3;
+const RETRY_BASE_DELAY_MS = 500;
+
+const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Determine whether a failed request should be retried.
+ * Only network errors (no response) and 5xx responses are considered transient;
+ * 4xx responses are returned to the caller immediately.
+ */
+const isRetryableError = (error: unknown): boolean => {
+  if (!axios.isAxiosError(error)) {
+    return false;
+  }
+  if (!error.response) {
+    return true;
+  }
+  const { status } = error.response;
+  return status >= 500 && status < 600;
+};
+=======
 
 export interface TokenBalance {
   asset: string;
@@ -87,12 +109,34 @@ class TreasuryApiClient {
   }
 
   /**
+   * Execute a request, retrying only transient failures (network errors and 5xx).
+   * Non-retryable errors (e.g. 4xx) are rethrown immediately with their original shape.
+   */
+  private async requestWithRetry<T>(request: () => Promise<AxiosResponse<T>>): Promise<AxiosResponse<T>> {
+    let attempt = 0;
+    for (;;) {
+      try {
+        return await request();
+      } catch (error) {
+        if (!isRetryableError(error) || attempt >= MAX_RETRIES) {
+          throw error;
+        }
+        const backoff = RETRY_BASE_DELAY_MS * Math.pow(2, attempt);
+        attempt += 1;
+        await delay(backoff);
+      }
+    }
+  }
+=======
+
+  /**
    * Get current treasury balances across all assets
    */
   async getBalances(): Promise<TokenBalance[]> {
-    const response = await this.api.get<TokenBalance[]>('/treasury/balances');
+    const response = await this.requestWithRetry(() => this.api.get<TokenBalance[]>('/treasury/balances'));
     return response.data;
   }
+=======
 
   /**
    * Get fee sweep history with pagination
@@ -104,9 +148,10 @@ class TreasuryApiClient {
     fromDate?: number;
     toDate?: number;
   }): Promise<{ sweeps: FeeSweep[]; total: number }> {
-    const response = await this.api.get('/treasury/fee-sweeps', { params });
+    const response = await this.requestWithRetry(() => this.api.get('/treasury/fee-sweeps', { params }));
     return response.data;
   }
+=======
 
   /**
    * Get grant disbursement history
@@ -118,9 +163,10 @@ class TreasuryApiClient {
     fromDate?: number;
     toDate?: number;
   }): Promise<{ grants: GrantDisbursement[]; total: number }> {
-    const response = await this.api.get('/treasury/grants', { params });
+    const response = await this.requestWithRetry(() => this.api.get('/treasury/grants', { params }));
     return response.data;
   }
+=======
 
   /**
    * Get governance proposal outcomes affecting treasury
@@ -130,41 +176,46 @@ class TreasuryApiClient {
     offset?: number;
     outcome?: string;
   }): Promise<{ proposals: GovernanceOutcome[]; total: number }> {
-    const response = await this.api.get('/treasury/governance', { params });
+    const response = await this.requestWithRetry(() => this.api.get('/treasury/governance', { params }));
     return response.data;
   }
+=======
 
   /**
    * Get treasury statistics summary
    */
   async getStats(): Promise<TreasuryStats> {
-    const response = await this.api.get<TreasuryStats>('/treasury/stats');
+    const response = await this.requestWithRetry(() => this.api.get<TreasuryStats>('/treasury/stats'));
     return response.data;
   }
+=======
 
   /**
    * Get fee sweep by transaction hash
    */
   async getFeeSweepByTxHash(txHash: string): Promise<FeeSweep> {
-    const response = await this.api.get<FeeSweep>(`/treasury/fee-sweeps/${txHash}`);
+    const response = await this.requestWithRetry(() => this.api.get<FeeSweep>(`/treasury/fee-sweeps/${txHash}`));
     return response.data;
   }
+=======
 
   /**
    * Get grant disbursement by ID
    */
   async getGrantById(id: string): Promise<GrantDisbursement> {
-    const response = await this.api.get<GrantDisbursement>(`/treasury/grants/${id}`);
+    const response = await this.requestWithRetry(() => this.api.get<GrantDisbursement>(`/treasury/grants/${id}`));
     return response.data;
   }
+=======
 
   /**
    * Get governance proposal by ID
    */
   async getProposalById(id: number): Promise<GovernanceOutcome> {
-    const response = await this.api.get<GovernanceOutcome>(`/treasury/governance/${id}`);
+    const response = await this.requestWithRetry(() => this.api.get<GovernanceOutcome>(`/treasury/governance/${id}`));
     return response.data;
   }
+=======
 }
 
 // Export singleton instance

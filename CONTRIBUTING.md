@@ -148,6 +148,11 @@ cargo test --all
 
 All three must pass with no errors or warnings before opening a PR.
 
+> **Note:** `make test` runs the tests for every contract crate under `contracts/*/Cargo.toml`,
+> including crates that are not workspace members (which a plain `cargo test` from the root
+> would silently skip). It prints each crate it tests and exits non-zero if any crate's tests
+> fail, so a green run means every contract crate was actually compiled and tested.
+
 ### Pre-commit Hooks
 
 A pre-commit configuration is checked in at [`.pre-commit-config.yaml`](.pre-commit-config.yaml). It mirrors the verification commands above — `cargo fmt`, `cargo clippy`, and a fast unit-test subset — so formatting, linting, and unit tests are enforced before a commit is created.

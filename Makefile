@@ -89,11 +89,49 @@ build-optimized: build
 
 # ── Test ──────────────────────────────────────────────────────────────────────
 
+# Run the workspace tests, then explicitly run every contract crate under
+# contracts/*/Cargo.toml. Some contract crates are not workspace members, so a
+# bare `cargo test --all` silently skips them; this target names each crate it
+# runs and fails loudly if any crate's tests fail (issue #1325).
 test:
+	@echo "==> Running workspace tests (cargo test --all)"
 	cargo test --all
+	@echo "==> Running contract crate tests (contracts/*/Cargo.toml)"
+	@failed=0; \
+	for manifest in contracts/*/Cargo.toml; do \
+		[ -f "$$manifest" ] || continue; \
+		crate=$$(dirname "$$manifest"); \
+		echo "--> $$crate"; \
+		if ! cargo test --manifest-path "$$manifest"; then \
+			echo "FAILED: $$crate"; \
+			failed=1; \
+		fi; \
+	done; \
+	if [ "$$failed" -ne 0 ]; then \
+		echo "One or more contract crate test suites failed"; \
+		exit 1; \
+	fi; \
+	echo "All contract crate test suites passed"
 
 test-verbose:
+	@echo "==> Running workspace tests (cargo test --all -- --nocapture)"
 	cargo test --all -- --nocapture
+	@echo "==> Running contract crate tests (contracts/*/Cargo.toml)"
+	@failed=0; \
+	for manifest in contracts/*/Cargo.toml; do \
+		[ -f "$$manifest" ] || continue; \
+		crate=$$(dirname "$$manifest"); \
+		echo "--> $$crate"; \
+		if ! cargo test --manifest-path "$$manifest" -- --nocapture; then \
+			echo "FAILED: $$crate"; \
+			failed=1; \
+		fi; \
+	done; \
+	if [ "$$failed" -ne 0 ]; then \
+		echo "One or more contract crate test suites failed"; \
+		exit 1; \
+	fi; \
+	echo "All contract crate test suites passed"
 
 # ── Code Quality ──────────────────────────────────────────────────────────────
 
